@@ -16,8 +16,10 @@ async function http(url,o,signal){
  catch{throw{code:signal?.aborted?'cancelled':'upstream_error'}}
  finally{signal?.removeEventListener('abort',ab)}
  if(r.ok&&j)return j;
- const m=String(j?.error?.message||'').slice(0,200);
- if(r.status===401||/api key not valid/i.test(m))throw{code:'chave'};
+ const m=String(j?.error?.message||'').replace(/(sk-|AIza)[^\s.]*/g,'(chave)').slice(0,200),cod=j?.error?.code;
+ if(/missing scopes|insufficient permissions/i.test(m))throw{code:'escopo',message:m};
+ if(cod==='insufficient_quota'||cod==='credit_balance_too_low'||/credit balance|exceeded your current quota/i.test(m))throw{code:'sem_saldo'};
+ if(r.status===401||/api key not valid/i.test(m))throw{code:'chave',message:m};
  if(r.status===404)throw{code:'modelo'};
  if(r.status===429||r.status===402)throw{code:'rate_limited'};
  throw{code:r.status>=500?'upstream_error':'provedor',message:m};
@@ -57,5 +59,8 @@ function sugerir(l,vivo){
  :cfg.p==='openai'?(vivo&&a(/mini|nano/))||f.find(i=>!/mini|nano|pro/.test(i))
  :(vivo&&a(/flash-lite/))||f.find(i=>/flash/.test(i)&&!/lite/.test(i)))||f[0]||l[0]||'';
 }
-return{P,cfg,gravar,sample,modelos,sugerir,pronto:()=>!!(cfg.chave[cfg.p]&&cfg.vivo[cfg.p]&&cfg.foto[cfg.p])};
+// Colar no celular costuma trazer espaço, quebra de linha, aspas ou caractere invisível.
+const limpar=k=>k.replace(/[^\x21-\x7e]/g,'').replace(/^["'`]+|["'`]+$/g,'').replace(/^Bearer/i,'');
+const deQuem=k=>/^sk-ant-/.test(k)?'claude':/^sk-/.test(k)?'openai':/^AIza/.test(k)?'gemini':null;
+return{P,cfg,limpar,deQuem,gravar,sample,modelos,sugerir,pronto:()=>!!(cfg.chave[cfg.p]&&cfg.vivo[cfg.p]&&cfg.foto[cfg.p])};
 })();
